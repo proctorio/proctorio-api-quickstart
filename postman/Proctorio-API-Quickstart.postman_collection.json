@@ -1,0 +1,995 @@
+{
+  "info": {
+    "name": "Proctorio API quickstart (public spec v2.0.138)",
+    "_postman_id": "b26f2bc1-3ac1-5c80-813f-c3bb63ee3800",
+    "description": "Runnable requests for the Proctorio API, built only from the public spec (`https://{region}.proctorapi.com/swagger.json`, v2.0.138) and the public docs (https://proctorio.com/developers).\n\n**Set up**\n1. Import this collection and `Proctorio-API-Quickstart.postman_environment.json`, then select the environment.\n2. Set the `region` environment variable to your region code, such as `us1` or `eu1`. There is no default: the requests go to `https://{region}.proctorapi.com`, and every request stops with a message until it is set. Set `exam_host` too (see below).\n3. Paste the API key you were given into the `api_key` environment variable (type secret, shipped empty). The key is sent in the `api_key` HTTP header through the collection's API Key authorization. Never commit or share an environment that contains it.\n4. Run folder \"1. Candidate launch\" requests one by one. Each returns a Candidate URL; it is stored in the collection variable `candidate_url` and written to the Postman Console. Open it in Chrome to take your exam.\n\n**Your exam pages:** the candidate requests build `launch_url`, `exam_start`, `exam_take` and `exam_end` from the `exam_host` environment variable, as `https://{exam_host}/exam/start`, `/exam/take.*` and `/exam/submitted.*`. Set `exam_host` to the host that serves your exam, and change the paths in the request body if your pages use others. Every candidate request stops with a message until `exam_host` is set.\n\nRequest bodies are the files in `presets/`, with `exam_host` filled in (the candidate requests also swap `user_id` for `qs-<timestamp>` when sent). To try the same bodies offline first, use `python/check_request.py`.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "apikey",
+    "apikey": [
+      {
+        "key": "key",
+        "value": "api_key",
+        "type": "string"
+      },
+      {
+        "key": "value",
+        "value": "{{api_key}}",
+        "type": "string"
+      },
+      {
+        "key": "in",
+        "value": "header",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "region",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "base_url",
+      "value": "https://{{region}}.proctorapi.com",
+      "type": "string"
+    },
+    {
+      "key": "exam_host",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "candidate_url",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "reviewer_url",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "proctor_url",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "webhook_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "last_user_id",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Candidate launch",
+      "description": "Seven candidate launch requests, one per preset 01 to 07, all against the sample exam. Each returns a Candidate URL for one test taker.",
+      "item": [
+        {
+          "name": "01 Lockdown only",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Fresh user_id for every send: qs-<timestamp>. Everything else in the body is the preset file.",
+                  "const userId = 'qs-' + Date.now();",
+                  "const body = JSON.parse(pm.request.body.raw);",
+                  "body.user_id = userId;",
+                  "pm.request.body.update({ mode: 'raw', raw: JSON.stringify(body, null, 2), options: { raw: { language: 'json' } } });",
+                  "pm.collectionVariables.set('last_user_id', userId);",
+                  "console.log('user_id for this launch: ' + userId);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('response is a URL string', function () {",
+                  "  const url = pm.response.json();",
+                  "  pm.expect(url).to.be.a('string');",
+                  "  pm.expect(url).to.match(/^https:\\/\\//);",
+                  "  pm.collectionVariables.set('candidate_url', url);",
+                  "  console.log('Candidate URL: ' + url);",
+                  "});",
+                  "// Helpful console output for failures (open the Postman Console to see it).",
+                  "if (pm.response.code === 400) {",
+                  "  try { pm.response.json().forEach(function (v) { console.log('400 ' + (v.memberNames || []).join(', ') + ': ' + v.errorMessage); }); } catch (e) { console.log('400 with a body that is not a validation list'); }",
+                  "}",
+                  "if (pm.response.code === 401) {",
+                  "  console.log('401: documented codes are 2154 account not active, 2155 incorrect region, 2655 invalid api_key. Check the api_key value in your environment.');",
+                  "}",
+                  "if (pm.response.code === 429) {",
+                  "  console.log('429: rate limited. Retry-After: ' + pm.response.headers.get('Retry-After'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"launch_url\": \"https://{{exam_host}}/exam/start\",\n  \"exam_start\": \"https://{{exam_host}}/exam/start\",\n  \"exam_take\": \"https://{{exam_host}}/exam/take.*\",\n  \"exam_end\": \"https://{{exam_host}}/exam/submitted.*\",\n  \"user_id\": \"quickstart-user-1\",\n  \"exam_tag\": \"quickstart-exam\",\n  \"exam_settings\": {\n    \"full_screen\": 1,\n    \"close_tabs\": true,\n    \"one_screen\": true,\n    \"tabs\": 1,\n    \"disable_clipboard\": true,\n    \"disable_right_click\": true,\n    \"disable_printing\": true,\n    \"block_downloads\": true\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/v2/candidate/launch",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "v2",
+                "candidate",
+                "launch"
+              ]
+            },
+            "description": "**Lockdown only** (`presets/01-lockdown-only.json`). Locks the browser down with no recording at all: full screen, one monitor, no other tabs, no copy/paste, no right click, no printing, no downloads.\n\n`POST /v2/candidate/launch`. Spec: \"Creates a Candidate URL.\" Open the returned URL in a browser to start the proctored session as the test taker.\n\nThe body is the preset file, unchanged. A pre-request script replaces `user_id` with `qs-<timestamp>` on every send so repeated runs never collide; the test script asserts status 200 and stores the returned URL in the collection variable `candidate_url` and in the Postman Console.\n\n**Fields (public spec wording)**\n- `launch_url` = `https://{{exam_host}}/exam/start`: Must contain a valid absolute URL, that fully launches to the exam start page with no additional authentication. The \"launch_url\" value should be included in the \"exam_start\" regex pattern, alongside any of the redirects.\n- `exam_start` = `https://{{exam_host}}/exam/start`: Regular expression to match the exam start page. Any pages before this will be considered pre-exam pages and will be ignored. This is the URL that the Candidate is on before they begin the exam. The \"launch_url\" value should be included in the \"exam_start\" regex pattern, alongside any of the redirects.\n- `exam_take` = `https://{{exam_host}}/exam/take.*`: Must be a regular expression to match the in-exam page URLs (the URL of the exam), and any redirects. In cases where there are questions on multiple pages, this is important. Anything else visited that does not match this or the exam_end parameter will be considered leaving the exam and the session will be considered complete.\n- `exam_end` = `https://{{exam_host}}/exam/submitted.*`: Must be a regular expression to match the exam end page (the URL the Candidate is taken to once the exam has been completed) and any possible redirect. This triggers the end of the proctoring session and considers that the exam has been submitted. Anything else visited that does not match this or the exam_take parameter will be considered leaving the exam and the proctoring session will end but the attempt won't be considered as gracefully submitted.\n- `user_id` = `quickstart-user-1`: Must contain an alphanumeric (hyphens also acceptable) value, unique to this specific user.\n- `exam_tag` = `quickstart-exam`: This is the exam ID tag and will be added to the end of the URL. The exam_tag can't contain spacing and it can't contain NON-ASCII characters. If used, then Proctorio factors it into the response. If it is not used, a URL will be generated without the hash and needs to be added by the learning platform prior to usage. Proctorio recommends using the roster_url when the exam_tag is not provided.\n\n**exam_settings in this preset (public spec wording)**\n- `full_screen` = `1`: 1 - Forces the exam in fullscreen, preventing access to other applications and websites. Navigating away from the exam page for more than 15 seconds (cumulatively) results in removal from the exam. Requires the following settings to be set to true: close_tabs, one_screen. Requires that tabs has value 1.\n- `close_tabs` = `true`: Forces all other tabs and windows to be closed before the exam starts.\n- `one_screen` = `true`: Forces the Candidate to disable all but one monitor before starting the exam and prevents them from connecting additional monitors during the exam.\n- `tabs` = `1`: 1 - Disables new tabs or windows during the exam.\n- `disable_clipboard` = `true`: Disables copy/paste functionality.\n- `disable_right_click` = `true`: Disables right click functionalities.\n- `disable_printing` = `true`: Disables printing exam content to prevent exam distribution.\n- `block_downloads` = `true`: Prevents the Candidate from downloading files through the browser.\n\n\n**Responses (public spec)**\n- `200`: Indicates success and returns a Candidate URL. The body is a JSON string (the URL).\n- `400`: Indicates bad request. The body is a list of `{memberNames, errorMessage}` objects.\n- `401`: Indicates unauthorized response. 2154 - Account not active. 2155 - Incorrect region. 2655 - Invalid api_key.\n- `429`: not in the spec; the public docs say rate limits answer `429` with a `Retry-After` header (seconds)."
+          },
+          "response": []
+        },
+        {
+          "name": "02 Lockdown + extension allowlist",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Fresh user_id for every send: qs-<timestamp>. Everything else in the body is the preset file.",
+                  "const userId = 'qs-' + Date.now();",
+                  "const body = JSON.parse(pm.request.body.raw);",
+                  "body.user_id = userId;",
+                  "pm.request.body.update({ mode: 'raw', raw: JSON.stringify(body, null, 2), options: { raw: { language: 'json' } } });",
+                  "pm.collectionVariables.set('last_user_id', userId);",
+                  "console.log('user_id for this launch: ' + userId);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('response is a URL string', function () {",
+                  "  const url = pm.response.json();",
+                  "  pm.expect(url).to.be.a('string');",
+                  "  pm.expect(url).to.match(/^https:\\/\\//);",
+                  "  pm.collectionVariables.set('candidate_url', url);",
+                  "  console.log('Candidate URL: ' + url);",
+                  "});",
+                  "// Helpful console output for failures (open the Postman Console to see it).",
+                  "if (pm.response.code === 400) {",
+                  "  try { pm.response.json().forEach(function (v) { console.log('400 ' + (v.memberNames || []).join(', ') + ': ' + v.errorMessage); }); } catch (e) { console.log('400 with a body that is not a validation list'); }",
+                  "}",
+                  "if (pm.response.code === 401) {",
+                  "  console.log('401: documented codes are 2154 account not active, 2155 incorrect region, 2655 invalid api_key. Check the api_key value in your environment.');",
+                  "}",
+                  "if (pm.response.code === 429) {",
+                  "  console.log('429: rate limited. Retry-After: ' + pm.response.headers.get('Retry-After'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"launch_url\": \"https://{{exam_host}}/exam/start\",\n  \"exam_start\": \"https://{{exam_host}}/exam/start\",\n  \"exam_take\": \"https://{{exam_host}}/exam/take.*\",\n  \"exam_end\": \"https://{{exam_host}}/exam/submitted.*\",\n  \"user_id\": \"quickstart-user-1\",\n  \"exam_tag\": \"quickstart-exam\",\n  \"extension_allowlist_url\": \"https://YOUR-HOST.example.com/proctorio/extension-allowlist.json\",\n  \"exam_settings\": {\n    \"full_screen\": 1,\n    \"close_tabs\": true,\n    \"one_screen\": true,\n    \"tabs\": 1,\n    \"disable_clipboard\": true,\n    \"disable_right_click\": true,\n    \"disable_printing\": true,\n    \"block_downloads\": true,\n    \"disable_extensions\": true\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/v2/candidate/launch",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "v2",
+                "candidate",
+                "launch"
+              ]
+            },
+            "description": "**Lockdown + extension allowlist** (`presets/02-lockdown-extension-allowlist.json`). Preset 01 plus `disable_extensions` and an `extension_allowlist_url`. Replace the placeholder host YOUR-HOST.example.com with a URL you host before relying on it.\n\n`POST /v2/candidate/launch`. Spec: \"Creates a Candidate URL.\" Open the returned URL in a browser to start the proctored session as the test taker.\n\nThe body is the preset file, unchanged. A pre-request script replaces `user_id` with `qs-<timestamp>` on every send so repeated runs never collide; the test script asserts status 200 and stores the returned URL in the collection variable `candidate_url` and in the Postman Console.\n\n**Fields (public spec wording)**\n- `launch_url` = `https://{{exam_host}}/exam/start`: Must contain a valid absolute URL, that fully launches to the exam start page with no additional authentication. The \"launch_url\" value should be included in the \"exam_start\" regex pattern, alongside any of the redirects.\n- `exam_start` = `https://{{exam_host}}/exam/start`: Regular expression to match the exam start page. Any pages before this will be considered pre-exam pages and will be ignored. This is the URL that the Candidate is on before they begin the exam. The \"launch_url\" value should be included in the \"exam_start\" regex pattern, alongside any of the redirects.\n- `exam_take` = `https://{{exam_host}}/exam/take.*`: Must be a regular expression to match the in-exam page URLs (the URL of the exam), and any redirects. In cases where there are questions on multiple pages, this is important. Anything else visited that does not match this or the exam_end parameter will be considered leaving the exam and the session will be considered complete.\n- `exam_end` = `https://{{exam_host}}/exam/submitted.*`: Must be a regular expression to match the exam end page (the URL the Candidate is taken to once the exam has been completed) and any possible redirect. This triggers the end of the proctoring session and considers that the exam has been submitted. Anything else visited that does not match this or the exam_take parameter will be considered leaving the exam and the proctoring session will end but the attempt won't be considered as gracefully submitted.\n- `user_id` = `quickstart-user-1`: Must contain an alphanumeric (hyphens also acceptable) value, unique to this specific user.\n- `exam_tag` = `quickstart-exam`: This is the exam ID tag and will be added to the end of the URL. The exam_tag can't contain spacing and it can't contain NON-ASCII characters. If used, then Proctorio factors it into the response. If it is not used, a URL will be generated without the hash and needs to be added by the learning platform prior to usage. Proctorio recommends using the roster_url when the exam_tag is not provided.\n- `extension_allowlist_url` = `https://YOUR-HOST.example.com/proctorio/extension-allowlist.json`: Extension Allowlist endpoint URL. Http Method: GET. The response should be a JSON stringified array. For example: [\"extensionID1\",\"extensionID2\"]. The extension_allowlist_url can be used for Candidates that have force enabled extensions in the browser by institution. These extensions can't be disabled manually by Candidate. The 'extensionID' value should correspond to ID of the extension that will be allowed to remain active during Proctored attempt.\n\n**exam_settings in this preset (public spec wording)**\n- `full_screen` = `1`: 1 - Forces the exam in fullscreen, preventing access to other applications and websites. Navigating away from the exam page for more than 15 seconds (cumulatively) results in removal from the exam. Requires the following settings to be set to true: close_tabs, one_screen. Requires that tabs has value 1.\n- `close_tabs` = `true`: Forces all other tabs and windows to be closed before the exam starts.\n- `one_screen` = `true`: Forces the Candidate to disable all but one monitor before starting the exam and prevents them from connecting additional monitors during the exam.\n- `tabs` = `1`: 1 - Disables new tabs or windows during the exam.\n- `disable_clipboard` = `true`: Disables copy/paste functionality.\n- `disable_right_click` = `true`: Disables right click functionalities.\n- `disable_printing` = `true`: Disables printing exam content to prevent exam distribution.\n- `block_downloads` = `true`: Prevents the Candidate from downloading files through the browser.\n- `disable_extensions` = `true`: Will prevent the Candidate from using other browser extensions during the exam except for allowlisted ones.\n\n\n**Responses (public spec)**\n- `200`: Indicates success and returns a Candidate URL. The body is a JSON string (the URL).\n- `400`: Indicates bad request. The body is a list of `{memberNames, errorMessage}` objects.\n- `401`: Indicates unauthorized response. 2154 - Account not active. 2155 - Incorrect region. 2655 - Invalid api_key.\n- `429`: not in the spec; the public docs say rate limits answer `429` with a `Retry-After` header (seconds)."
+          },
+          "response": []
+        },
+        {
+          "name": "03 Lockdown + web history",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Fresh user_id for every send: qs-<timestamp>. Everything else in the body is the preset file.",
+                  "const userId = 'qs-' + Date.now();",
+                  "const body = JSON.parse(pm.request.body.raw);",
+                  "body.user_id = userId;",
+                  "pm.request.body.update({ mode: 'raw', raw: JSON.stringify(body, null, 2), options: { raw: { language: 'json' } } });",
+                  "pm.collectionVariables.set('last_user_id', userId);",
+                  "console.log('user_id for this launch: ' + userId);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('response is a URL string', function () {",
+                  "  const url = pm.response.json();",
+                  "  pm.expect(url).to.be.a('string');",
+                  "  pm.expect(url).to.match(/^https:\\/\\//);",
+                  "  pm.collectionVariables.set('candidate_url', url);",
+                  "  console.log('Candidate URL: ' + url);",
+                  "});",
+                  "// Helpful console output for failures (open the Postman Console to see it).",
+                  "if (pm.response.code === 400) {",
+                  "  try { pm.response.json().forEach(function (v) { console.log('400 ' + (v.memberNames || []).join(', ') + ': ' + v.errorMessage); }); } catch (e) { console.log('400 with a body that is not a validation list'); }",
+                  "}",
+                  "if (pm.response.code === 401) {",
+                  "  console.log('401: documented codes are 2154 account not active, 2155 incorrect region, 2655 invalid api_key. Check the api_key value in your environment.');",
+                  "}",
+                  "if (pm.response.code === 429) {",
+                  "  console.log('429: rate limited. Retry-After: ' + pm.response.headers.get('Retry-After'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"launch_url\": \"https://{{exam_host}}/exam/start\",\n  \"exam_start\": \"https://{{exam_host}}/exam/start\",\n  \"exam_take\": \"https://{{exam_host}}/exam/take.*\",\n  \"exam_end\": \"https://{{exam_host}}/exam/submitted.*\",\n  \"user_id\": \"quickstart-user-1\",\n  \"exam_tag\": \"quickstart-exam\",\n  \"exam_settings\": {\n    \"record_web_traffic\": true,\n    \"full_screen\": 1,\n    \"close_tabs\": true,\n    \"one_screen\": true,\n    \"tabs\": 1,\n    \"disable_clipboard\": true,\n    \"disable_right_click\": true,\n    \"disable_printing\": true,\n    \"block_downloads\": true\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/v2/candidate/launch",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "v2",
+                "candidate",
+                "launch"
+              ]
+            },
+            "description": "**Lockdown + web history** (`presets/03-lockdown-plus-web-history.json`). Preset 01 plus `record_web_traffic`.\n\n`POST /v2/candidate/launch`. Spec: \"Creates a Candidate URL.\" Open the returned URL in a browser to start the proctored session as the test taker.\n\nThe body is the preset file, unchanged. A pre-request script replaces `user_id` with `qs-<timestamp>` on every send so repeated runs never collide; the test script asserts status 200 and stores the returned URL in the collection variable `candidate_url` and in the Postman Console.\n\n**Fields (public spec wording)**\n- `launch_url` = `https://{{exam_host}}/exam/start`: Must contain a valid absolute URL, that fully launches to the exam start page with no additional authentication. The \"launch_url\" value should be included in the \"exam_start\" regex pattern, alongside any of the redirects.\n- `exam_start` = `https://{{exam_host}}/exam/start`: Regular expression to match the exam start page. Any pages before this will be considered pre-exam pages and will be ignored. This is the URL that the Candidate is on before they begin the exam. The \"launch_url\" value should be included in the \"exam_start\" regex pattern, alongside any of the redirects.\n- `exam_take` = `https://{{exam_host}}/exam/take.*`: Must be a regular expression to match the in-exam page URLs (the URL of the exam), and any redirects. In cases where there are questions on multiple pages, this is important. Anything else visited that does not match this or the exam_end parameter will be considered leaving the exam and the session will be considered complete.\n- `exam_end` = `https://{{exam_host}}/exam/submitted.*`: Must be a regular expression to match the exam end page (the URL the Candidate is taken to once the exam has been completed) and any possible redirect. This triggers the end of the proctoring session and considers that the exam has been submitted. Anything else visited that does not match this or the exam_take parameter will be considered leaving the exam and the proctoring session will end but the attempt won't be considered as gracefully submitted.\n- `user_id` = `quickstart-user-1`: Must contain an alphanumeric (hyphens also acceptable) value, unique to this specific user.\n- `exam_tag` = `quickstart-exam`: This is the exam ID tag and will be added to the end of the URL. The exam_tag can't contain spacing and it can't contain NON-ASCII characters. If used, then Proctorio factors it into the response. If it is not used, a URL will be generated without the hash and needs to be added by the learning platform prior to usage. Proctorio recommends using the roster_url when the exam_tag is not provided.\n\n**exam_settings in this preset (public spec wording)**\n- `record_web_traffic` = `true`: Will capture screenshots and URLs of any websites visited during the exam.\n- `full_screen` = `1`: 1 - Forces the exam in fullscreen, preventing access to other applications and websites. Navigating away from the exam page for more than 15 seconds (cumulatively) results in removal from the exam. Requires the following settings to be set to true: close_tabs, one_screen. Requires that tabs has value 1.\n- `close_tabs` = `true`: Forces all other tabs and windows to be closed before the exam starts.\n- `one_screen` = `true`: Forces the Candidate to disable all but one monitor before starting the exam and prevents them from connecting additional monitors during the exam.\n- `tabs` = `1`: 1 - Disables new tabs or windows during the exam.\n- `disable_clipboard` = `true`: Disables copy/paste functionality.\n- `disable_right_click` = `true`: Disables right click functionalities.\n- `disable_printing` = `true`: Disables printing exam content to prevent exam distribution.\n- `block_downloads` = `true`: Prevents the Candidate from downloading files through the browser.\n\n\n**Responses (public spec)**\n- `200`: Indicates success and returns a Candidate URL. The body is a JSON string (the URL).\n- `400`: Indicates bad request. The body is a list of `{memberNames, errorMessage}` objects.\n- `401`: Indicates unauthorized response. 2154 - Account not active. 2155 - Incorrect region. 2655 - Invalid api_key.\n- `429`: not in the spec; the public docs say rate limits answer `429` with a `Retry-After` header (seconds)."
+          },
+          "response": []
+        },
+        {
+          "name": "04 Lockdown + video",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Fresh user_id for every send: qs-<timestamp>. Everything else in the body is the preset file.",
+                  "const userId = 'qs-' + Date.now();",
+                  "const body = JSON.parse(pm.request.body.raw);",
+                  "body.user_id = userId;",
+                  "pm.request.body.update({ mode: 'raw', raw: JSON.stringify(body, null, 2), options: { raw: { language: 'json' } } });",
+                  "pm.collectionVariables.set('last_user_id', userId);",
+                  "console.log('user_id for this launch: ' + userId);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('response is a URL string', function () {",
+                  "  const url = pm.response.json();",
+                  "  pm.expect(url).to.be.a('string');",
+                  "  pm.expect(url).to.match(/^https:\\/\\//);",
+                  "  pm.collectionVariables.set('candidate_url', url);",
+                  "  console.log('Candidate URL: ' + url);",
+                  "});",
+                  "// Helpful console output for failures (open the Postman Console to see it).",
+                  "if (pm.response.code === 400) {",
+                  "  try { pm.response.json().forEach(function (v) { console.log('400 ' + (v.memberNames || []).join(', ') + ': ' + v.errorMessage); }); } catch (e) { console.log('400 with a body that is not a validation list'); }",
+                  "}",
+                  "if (pm.response.code === 401) {",
+                  "  console.log('401: documented codes are 2154 account not active, 2155 incorrect region, 2655 invalid api_key. Check the api_key value in your environment.');",
+                  "}",
+                  "if (pm.response.code === 429) {",
+                  "  console.log('429: rate limited. Retry-After: ' + pm.response.headers.get('Retry-After'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"launch_url\": \"https://{{exam_host}}/exam/start\",\n  \"exam_start\": \"https://{{exam_host}}/exam/start\",\n  \"exam_take\": \"https://{{exam_host}}/exam/take.*\",\n  \"exam_end\": \"https://{{exam_host}}/exam/submitted.*\",\n  \"user_id\": \"quickstart-user-1\",\n  \"exam_tag\": \"quickstart-exam\",\n  \"exam_settings\": {\n    \"record_video\": true,\n    \"verify_video\": true,\n    \"full_screen\": 1,\n    \"close_tabs\": true,\n    \"one_screen\": true,\n    \"tabs\": 1,\n    \"disable_clipboard\": true,\n    \"disable_right_click\": true,\n    \"disable_printing\": true,\n    \"block_downloads\": true\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/v2/candidate/launch",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "v2",
+                "candidate",
+                "launch"
+              ]
+            },
+            "description": "**Lockdown + video** (`presets/04-lockdown-plus-video.json`). Preset 01 plus `record_video` and `verify_video` (verify_video requires record_video).\n\n`POST /v2/candidate/launch`. Spec: \"Creates a Candidate URL.\" Open the returned URL in a browser to start the proctored session as the test taker.\n\nThe body is the preset file, unchanged. A pre-request script replaces `user_id` with `qs-<timestamp>` on every send so repeated runs never collide; the test script asserts status 200 and stores the returned URL in the collection variable `candidate_url` and in the Postman Console.\n\n**Fields (public spec wording)**\n- `launch_url` = `https://{{exam_host}}/exam/start`: Must contain a valid absolute URL, that fully launches to the exam start page with no additional authentication. The \"launch_url\" value should be included in the \"exam_start\" regex pattern, alongside any of the redirects.\n- `exam_start` = `https://{{exam_host}}/exam/start`: Regular expression to match the exam start page. Any pages before this will be considered pre-exam pages and will be ignored. This is the URL that the Candidate is on before they begin the exam. The \"launch_url\" value should be included in the \"exam_start\" regex pattern, alongside any of the redirects.\n- `exam_take` = `https://{{exam_host}}/exam/take.*`: Must be a regular expression to match the in-exam page URLs (the URL of the exam), and any redirects. In cases where there are questions on multiple pages, this is important. Anything else visited that does not match this or the exam_end parameter will be considered leaving the exam and the session will be considered complete.\n- `exam_end` = `https://{{exam_host}}/exam/submitted.*`: Must be a regular expression to match the exam end page (the URL the Candidate is taken to once the exam has been completed) and any possible redirect. This triggers the end of the proctoring session and considers that the exam has been submitted. Anything else visited that does not match this or the exam_take parameter will be considered leaving the exam and the proctoring session will end but the attempt won't be considered as gracefully submitted.\n- `user_id` = `quickstart-user-1`: Must contain an alphanumeric (hyphens also acceptable) value, unique to this specific user.\n- `exam_tag` = `quickstart-exam`: This is the exam ID tag and will be added to the end of the URL. The exam_tag can't contain spacing and it can't contain NON-ASCII characters. If used, then Proctorio factors it into the response. If it is not used, a URL will be generated without the hash and needs to be added by the learning platform prior to usage. Proctorio recommends using the roster_url when the exam_tag is not provided.\n\n**exam_settings in this preset (public spec wording)**\n- `record_video` = `true`: Requires the Candidate to have a webcam and will record the video for the entire duration of the exam.\n- `verify_video` = `true`: Will ensure that the webcam is working and it is not virtualized or broken. Requires the following settings to be set to true: record_video.\n- `full_screen` = `1`: 1 - Forces the exam in fullscreen, preventing access to other applications and websites. Navigating away from the exam page for more than 15 seconds (cumulatively) results in removal from the exam. Requires the following settings to be set to true: close_tabs, one_screen. Requires that tabs has value 1.\n- `close_tabs` = `true`: Forces all other tabs and windows to be closed before the exam starts.\n- `one_screen` = `true`: Forces the Candidate to disable all but one monitor before starting the exam and prevents them from connecting additional monitors during the exam.\n- `tabs` = `1`: 1 - Disables new tabs or windows during the exam.\n- `disable_clipboard` = `true`: Disables copy/paste functionality.\n- `disable_right_click` = `true`: Disables right click functionalities.\n- `disable_printing` = `true`: Disables printing exam content to prevent exam distribution.\n- `block_downloads` = `true`: Prevents the Candidate from downloading files through the browser.\n\n\n**Responses (public spec)**\n- `200`: Indicates success and returns a Candidate URL. The body is a JSON string (the URL).\n- `400`: Indicates bad request. The body is a list of `{memberNames, errorMessage}` objects.\n- `401`: Indicates unauthorized response. 2154 - Account not active. 2155 - Incorrect region. 2655 - Invalid api_key.\n- `429`: not in the spec; the public docs say rate limits answer `429` with a `Retry-After` header (seconds)."
+          },
+          "response": []
+        },
+        {
+          "name": "05 Recorded, full",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Fresh user_id for every send: qs-<timestamp>. Everything else in the body is the preset file.",
+                  "const userId = 'qs-' + Date.now();",
+                  "const body = JSON.parse(pm.request.body.raw);",
+                  "body.user_id = userId;",
+                  "pm.request.body.update({ mode: 'raw', raw: JSON.stringify(body, null, 2), options: { raw: { language: 'json' } } });",
+                  "pm.collectionVariables.set('last_user_id', userId);",
+                  "console.log('user_id for this launch: ' + userId);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('response is a URL string', function () {",
+                  "  const url = pm.response.json();",
+                  "  pm.expect(url).to.be.a('string');",
+                  "  pm.expect(url).to.match(/^https:\\/\\//);",
+                  "  pm.collectionVariables.set('candidate_url', url);",
+                  "  console.log('Candidate URL: ' + url);",
+                  "});",
+                  "// Helpful console output for failures (open the Postman Console to see it).",
+                  "if (pm.response.code === 400) {",
+                  "  try { pm.response.json().forEach(function (v) { console.log('400 ' + (v.memberNames || []).join(', ') + ': ' + v.errorMessage); }); } catch (e) { console.log('400 with a body that is not a validation list'); }",
+                  "}",
+                  "if (pm.response.code === 401) {",
+                  "  console.log('401: documented codes are 2154 account not active, 2155 incorrect region, 2655 invalid api_key. Check the api_key value in your environment.');",
+                  "}",
+                  "if (pm.response.code === 429) {",
+                  "  console.log('429: rate limited. Retry-After: ' + pm.response.headers.get('Retry-After'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"launch_url\": \"https://{{exam_host}}/exam/start\",\n  \"exam_start\": \"https://{{exam_host}}/exam/start\",\n  \"exam_take\": \"https://{{exam_host}}/exam/take.*\",\n  \"exam_end\": \"https://{{exam_host}}/exam/submitted.*\",\n  \"user_id\": \"quickstart-user-1\",\n  \"exam_tag\": \"quickstart-exam\",\n  \"exam_settings\": {\n    \"record_video\": true,\n    \"record_audio\": true,\n    \"record_screen\": true,\n    \"verify_video\": true,\n    \"verify_audio\": true,\n    \"verify_id\": 1,\n    \"record_desk\": 2,\n    \"full_screen\": 2,\n    \"close_tabs\": true,\n    \"one_screen\": true,\n    \"tabs\": 1,\n    \"disable_clipboard\": true,\n    \"disable_right_click\": true,\n    \"disable_printing\": true,\n    \"block_downloads\": true\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/v2/candidate/launch",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "v2",
+                "candidate",
+                "launch"
+              ]
+            },
+            "description": "**Recorded, full** (`presets/05-recorded-full.json`). Video, audio and screen recording, webcam and microphone checks, automatic ID scan, one desk scan at the start, with lockdown at full_screen level 2.\n\n`POST /v2/candidate/launch`. Spec: \"Creates a Candidate URL.\" Open the returned URL in a browser to start the proctored session as the test taker.\n\nThe body is the preset file, unchanged. A pre-request script replaces `user_id` with `qs-<timestamp>` on every send so repeated runs never collide; the test script asserts status 200 and stores the returned URL in the collection variable `candidate_url` and in the Postman Console.\n\n**Fields (public spec wording)**\n- `launch_url` = `https://{{exam_host}}/exam/start`: Must contain a valid absolute URL, that fully launches to the exam start page with no additional authentication. The \"launch_url\" value should be included in the \"exam_start\" regex pattern, alongside any of the redirects.\n- `exam_start` = `https://{{exam_host}}/exam/start`: Regular expression to match the exam start page. Any pages before this will be considered pre-exam pages and will be ignored. This is the URL that the Candidate is on before they begin the exam. The \"launch_url\" value should be included in the \"exam_start\" regex pattern, alongside any of the redirects.\n- `exam_take` = `https://{{exam_host}}/exam/take.*`: Must be a regular expression to match the in-exam page URLs (the URL of the exam), and any redirects. In cases where there are questions on multiple pages, this is important. Anything else visited that does not match this or the exam_end parameter will be considered leaving the exam and the session will be considered complete.\n- `exam_end` = `https://{{exam_host}}/exam/submitted.*`: Must be a regular expression to match the exam end page (the URL the Candidate is taken to once the exam has been completed) and any possible redirect. This triggers the end of the proctoring session and considers that the exam has been submitted. Anything else visited that does not match this or the exam_take parameter will be considered leaving the exam and the proctoring session will end but the attempt won't be considered as gracefully submitted.\n- `user_id` = `quickstart-user-1`: Must contain an alphanumeric (hyphens also acceptable) value, unique to this specific user.\n- `exam_tag` = `quickstart-exam`: This is the exam ID tag and will be added to the end of the URL. The exam_tag can't contain spacing and it can't contain NON-ASCII characters. If used, then Proctorio factors it into the response. If it is not used, a URL will be generated without the hash and needs to be added by the learning platform prior to usage. Proctorio recommends using the roster_url when the exam_tag is not provided.\n\n**exam_settings in this preset (public spec wording)**\n- `record_video` = `true`: Requires the Candidate to have a webcam and will record the video for the entire duration of the exam.\n- `record_audio` = `true`: Requires the Candidate to have a microphone and will record audio for the entire exam duration of the exam.\n- `record_screen` = `true`: Will capture and record the full desktop screen for the entire duration of the exam.\n- `verify_video` = `true`: Will ensure that the webcam is working and it is not virtualized or broken. Requires the following settings to be set to true: record_video.\n- `verify_audio` = `true`: Will ensure that the microphone is working and it is not virtualized or muted. Requires the following settings to be set to true: record_audio.\n- `verify_id` = `1`: 1 - Requires the Candidate to present photo identification prior to starting the exam which will be automatically scanned.\n- `record_desk` = `2`: 2 - Requires the Candidate to perform a desk scan at the start of the exam. Requires the record_video setting to be set to true.\n- `full_screen` = `2`: 2 - Forces the exam in fullscreen, preventing access to other applications and websites. Navigating away from the exam page for more than 30 seconds (cumulatively) results in removal from the exam. Requires the following settings to be set to true: close_tabs, one_screen. Requires that tabs has value 1.\n- `close_tabs` = `true`: Forces all other tabs and windows to be closed before the exam starts.\n- `one_screen` = `true`: Forces the Candidate to disable all but one monitor before starting the exam and prevents them from connecting additional monitors during the exam.\n- `tabs` = `1`: 1 - Disables new tabs or windows during the exam.\n- `disable_clipboard` = `true`: Disables copy/paste functionality.\n- `disable_right_click` = `true`: Disables right click functionalities.\n- `disable_printing` = `true`: Disables printing exam content to prevent exam distribution.\n- `block_downloads` = `true`: Prevents the Candidate from downloading files through the browser.\n\n\n**Responses (public spec)**\n- `200`: Indicates success and returns a Candidate URL. The body is a JSON string (the URL).\n- `400`: Indicates bad request. The body is a list of `{memberNames, errorMessage}` objects.\n- `401`: Indicates unauthorized response. 2154 - Account not active. 2155 - Incorrect region. 2655 - Invalid api_key.\n- `429`: not in the spec; the public docs say rate limits answer `429` with a `Retry-After` header (seconds)."
+          },
+          "response": []
+        },
+        {
+          "name": "06 Companion app, advanced",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Fresh user_id for every send: qs-<timestamp>. Everything else in the body is the preset file.",
+                  "const userId = 'qs-' + Date.now();",
+                  "const body = JSON.parse(pm.request.body.raw);",
+                  "body.user_id = userId;",
+                  "pm.request.body.update({ mode: 'raw', raw: JSON.stringify(body, null, 2), options: { raw: { language: 'json' } } });",
+                  "pm.collectionVariables.set('last_user_id', userId);",
+                  "console.log('user_id for this launch: ' + userId);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('response is a URL string', function () {",
+                  "  const url = pm.response.json();",
+                  "  pm.expect(url).to.be.a('string');",
+                  "  pm.expect(url).to.match(/^https:\\/\\//);",
+                  "  pm.collectionVariables.set('candidate_url', url);",
+                  "  console.log('Candidate URL: ' + url);",
+                  "});",
+                  "// Helpful console output for failures (open the Postman Console to see it).",
+                  "if (pm.response.code === 400) {",
+                  "  try { pm.response.json().forEach(function (v) { console.log('400 ' + (v.memberNames || []).join(', ') + ': ' + v.errorMessage); }); } catch (e) { console.log('400 with a body that is not a validation list'); }",
+                  "}",
+                  "if (pm.response.code === 401) {",
+                  "  console.log('401: documented codes are 2154 account not active, 2155 incorrect region, 2655 invalid api_key. Check the api_key value in your environment.');",
+                  "}",
+                  "if (pm.response.code === 429) {",
+                  "  console.log('429: rate limited. Retry-After: ' + pm.response.headers.get('Retry-After'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"launch_url\": \"https://{{exam_host}}/exam/start\",\n  \"exam_start\": \"https://{{exam_host}}/exam/start\",\n  \"exam_take\": \"https://{{exam_host}}/exam/take.*\",\n  \"exam_end\": \"https://{{exam_host}}/exam/submitted.*\",\n  \"user_id\": \"quickstart-user-1\",\n  \"exam_tag\": \"quickstart-exam\",\n  \"exam_settings\": {\n    \"full_screen\": 1,\n    \"close_tabs\": true,\n    \"one_screen\": true,\n    \"tabs\": 1,\n    \"disable_clipboard\": true,\n    \"disable_right_click\": true,\n    \"disable_printing\": true,\n    \"block_downloads\": true,\n    \"advanced_program_detection\": true,\n    \"advanced_vm_detection\": true,\n    \"advanced_hardware_detection\": true\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/v2/candidate/launch",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "v2",
+                "candidate",
+                "launch"
+              ]
+            },
+            "description": "**Companion app, advanced** (`presets/06-companion-app-advanced.json`). Preset 01 plus the three advanced_* detections. These need the Secure Companion application on the test taker's computer.\n\n`POST /v2/candidate/launch`. Spec: \"Creates a Candidate URL.\" Open the returned URL in a browser to start the proctored session as the test taker.\n\nThe body is the preset file, unchanged. A pre-request script replaces `user_id` with `qs-<timestamp>` on every send so repeated runs never collide; the test script asserts status 200 and stores the returned URL in the collection variable `candidate_url` and in the Postman Console.\n\n**Fields (public spec wording)**\n- `launch_url` = `https://{{exam_host}}/exam/start`: Must contain a valid absolute URL, that fully launches to the exam start page with no additional authentication. The \"launch_url\" value should be included in the \"exam_start\" regex pattern, alongside any of the redirects.\n- `exam_start` = `https://{{exam_host}}/exam/start`: Regular expression to match the exam start page. Any pages before this will be considered pre-exam pages and will be ignored. This is the URL that the Candidate is on before they begin the exam. The \"launch_url\" value should be included in the \"exam_start\" regex pattern, alongside any of the redirects.\n- `exam_take` = `https://{{exam_host}}/exam/take.*`: Must be a regular expression to match the in-exam page URLs (the URL of the exam), and any redirects. In cases where there are questions on multiple pages, this is important. Anything else visited that does not match this or the exam_end parameter will be considered leaving the exam and the session will be considered complete.\n- `exam_end` = `https://{{exam_host}}/exam/submitted.*`: Must be a regular expression to match the exam end page (the URL the Candidate is taken to once the exam has been completed) and any possible redirect. This triggers the end of the proctoring session and considers that the exam has been submitted. Anything else visited that does not match this or the exam_take parameter will be considered leaving the exam and the proctoring session will end but the attempt won't be considered as gracefully submitted.\n- `user_id` = `quickstart-user-1`: Must contain an alphanumeric (hyphens also acceptable) value, unique to this specific user.\n- `exam_tag` = `quickstart-exam`: This is the exam ID tag and will be added to the end of the URL. The exam_tag can't contain spacing and it can't contain NON-ASCII characters. If used, then Proctorio factors it into the response. If it is not used, a URL will be generated without the hash and needs to be added by the learning platform prior to usage. Proctorio recommends using the roster_url when the exam_tag is not provided.\n\n**exam_settings in this preset (public spec wording)**\n- `full_screen` = `1`: 1 - Forces the exam in fullscreen, preventing access to other applications and websites. Navigating away from the exam page for more than 15 seconds (cumulatively) results in removal from the exam. Requires the following settings to be set to true: close_tabs, one_screen. Requires that tabs has value 1.\n- `close_tabs` = `true`: Forces all other tabs and windows to be closed before the exam starts.\n- `one_screen` = `true`: Forces the Candidate to disable all but one monitor before starting the exam and prevents them from connecting additional monitors during the exam.\n- `tabs` = `1`: 1 - Disables new tabs or windows during the exam.\n- `disable_clipboard` = `true`: Disables copy/paste functionality.\n- `disable_right_click` = `true`: Disables right click functionalities.\n- `disable_printing` = `true`: Disables printing exam content to prevent exam distribution.\n- `block_downloads` = `true`: Prevents the Candidate from downloading files through the browser.\n- `advanced_program_detection` = `true`: Prevents use of other applications during exam. Requires use of the Secure Companion application.\n- `advanced_vm_detection` = `true`: Prevents use of virtual machine to take exam. Requires use of the Secure Companion application.\n- `advanced_hardware_detection` = `true`: Logs hardware changes during exam in the Review Center. Requires use of the Secure Companion application.\n\n\n**Responses (public spec)**\n- `200`: Indicates success and returns a Candidate URL. The body is a JSON string (the URL).\n- `400`: Indicates bad request. The body is a list of `{memberNames, errorMessage}` objects.\n- `401`: Indicates unauthorized response. 2154 - Account not active. 2155 - Incorrect region. 2655 - Invalid api_key.\n- `429`: not in the spec; the public docs say rate limits answer `429` with a `Retry-After` header (seconds)."
+          },
+          "response": []
+        },
+        {
+          "name": "07 Live proctor",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Fresh user_id for every send: qs-<timestamp>. Everything else in the body is the preset file.",
+                  "const userId = 'qs-' + Date.now();",
+                  "const body = JSON.parse(pm.request.body.raw);",
+                  "body.user_id = userId;",
+                  "pm.request.body.update({ mode: 'raw', raw: JSON.stringify(body, null, 2), options: { raw: { language: 'json' } } });",
+                  "pm.collectionVariables.set('last_user_id', userId);",
+                  "console.log('user_id for this launch: ' + userId);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('response is a URL string', function () {",
+                  "  const url = pm.response.json();",
+                  "  pm.expect(url).to.be.a('string');",
+                  "  pm.expect(url).to.match(/^https:\\/\\//);",
+                  "  pm.collectionVariables.set('candidate_url', url);",
+                  "  console.log('Candidate URL: ' + url);",
+                  "});",
+                  "// Helpful console output for failures (open the Postman Console to see it).",
+                  "if (pm.response.code === 400) {",
+                  "  try { pm.response.json().forEach(function (v) { console.log('400 ' + (v.memberNames || []).join(', ') + ': ' + v.errorMessage); }); } catch (e) { console.log('400 with a body that is not a validation list'); }",
+                  "}",
+                  "if (pm.response.code === 401) {",
+                  "  console.log('401: documented codes are 2154 account not active, 2155 incorrect region, 2655 invalid api_key. Check the api_key value in your environment.');",
+                  "}",
+                  "if (pm.response.code === 429) {",
+                  "  console.log('429: rate limited. Retry-After: ' + pm.response.headers.get('Retry-After'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"launch_url\": \"https://{{exam_host}}/exam/start\",\n  \"exam_start\": \"https://{{exam_host}}/exam/start\",\n  \"exam_take\": \"https://{{exam_host}}/exam/take.*\",\n  \"exam_end\": \"https://{{exam_host}}/exam/submitted.*\",\n  \"user_id\": \"quickstart-user-1\",\n  \"exam_tag\": \"quickstart-exam\",\n  \"exam_settings\": {\n    \"record_video\": true,\n    \"verify_video\": true,\n    \"live_proctor\": true,\n    \"full_screen\": 1,\n    \"close_tabs\": true,\n    \"one_screen\": true,\n    \"tabs\": 1,\n    \"disable_clipboard\": true,\n    \"disable_right_click\": true,\n    \"disable_printing\": true,\n    \"block_downloads\": true\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/v2/candidate/launch",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "v2",
+                "candidate",
+                "launch"
+              ]
+            },
+            "description": "**Live proctor** (`presets/07-live-proctor.json`). Video recording with webcam check and live proctoring, with lockdown. Use folder 2 request 'Live launch' to get the Proctor URL.\n\n`POST /v2/candidate/launch`. Spec: \"Creates a Candidate URL.\" Open the returned URL in a browser to start the proctored session as the test taker.\n\nThe body is the preset file, unchanged. A pre-request script replaces `user_id` with `qs-<timestamp>` on every send so repeated runs never collide; the test script asserts status 200 and stores the returned URL in the collection variable `candidate_url` and in the Postman Console.\n\n**Fields (public spec wording)**\n- `launch_url` = `https://{{exam_host}}/exam/start`: Must contain a valid absolute URL, that fully launches to the exam start page with no additional authentication. The \"launch_url\" value should be included in the \"exam_start\" regex pattern, alongside any of the redirects.\n- `exam_start` = `https://{{exam_host}}/exam/start`: Regular expression to match the exam start page. Any pages before this will be considered pre-exam pages and will be ignored. This is the URL that the Candidate is on before they begin the exam. The \"launch_url\" value should be included in the \"exam_start\" regex pattern, alongside any of the redirects.\n- `exam_take` = `https://{{exam_host}}/exam/take.*`: Must be a regular expression to match the in-exam page URLs (the URL of the exam), and any redirects. In cases where there are questions on multiple pages, this is important. Anything else visited that does not match this or the exam_end parameter will be considered leaving the exam and the session will be considered complete.\n- `exam_end` = `https://{{exam_host}}/exam/submitted.*`: Must be a regular expression to match the exam end page (the URL the Candidate is taken to once the exam has been completed) and any possible redirect. This triggers the end of the proctoring session and considers that the exam has been submitted. Anything else visited that does not match this or the exam_take parameter will be considered leaving the exam and the proctoring session will end but the attempt won't be considered as gracefully submitted.\n- `user_id` = `quickstart-user-1`: Must contain an alphanumeric (hyphens also acceptable) value, unique to this specific user.\n- `exam_tag` = `quickstart-exam`: This is the exam ID tag and will be added to the end of the URL. The exam_tag can't contain spacing and it can't contain NON-ASCII characters. If used, then Proctorio factors it into the response. If it is not used, a URL will be generated without the hash and needs to be added by the learning platform prior to usage. Proctorio recommends using the roster_url when the exam_tag is not provided.\n\n**exam_settings in this preset (public spec wording)**\n- `record_video` = `true`: Requires the Candidate to have a webcam and will record the video for the entire duration of the exam.\n- `verify_video` = `true`: Will ensure that the webcam is working and it is not virtualized or broken. Requires the following settings to be set to true: record_video.\n- `live_proctor` = `true`: This setting will allow a Proctor to monitor the Candidate during the exam and allow immediate intervention. Also, the full recording and report will be available via the Proctorio Review Center. Requires the record_video setting to be set to true.\n- `full_screen` = `1`: 1 - Forces the exam in fullscreen, preventing access to other applications and websites. Navigating away from the exam page for more than 15 seconds (cumulatively) results in removal from the exam. Requires the following settings to be set to true: close_tabs, one_screen. Requires that tabs has value 1.\n- `close_tabs` = `true`: Forces all other tabs and windows to be closed before the exam starts.\n- `one_screen` = `true`: Forces the Candidate to disable all but one monitor before starting the exam and prevents them from connecting additional monitors during the exam.\n- `tabs` = `1`: 1 - Disables new tabs or windows during the exam.\n- `disable_clipboard` = `true`: Disables copy/paste functionality.\n- `disable_right_click` = `true`: Disables right click functionalities.\n- `disable_printing` = `true`: Disables printing exam content to prevent exam distribution.\n- `block_downloads` = `true`: Prevents the Candidate from downloading files through the browser.\n\n\n**Responses (public spec)**\n- `200`: Indicates success and returns a Candidate URL. The body is a JSON string (the URL).\n- `400`: Indicates bad request. The body is a list of `{memberNames, errorMessage}` objects.\n- `401`: Indicates unauthorized response. 2154 - Account not active. 2155 - Incorrect region. 2655 - Invalid api_key.\n- `429`: not in the spec; the public docs say rate limits answer `429` with a `Retry-After` header (seconds)."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "2. Reviewer and live",
+      "description": "Reviewer launch (Review Center URL) and live proctor launch (Proctor URL).",
+      "item": [
+        {
+          "name": "08 Reviewer launch",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('response is a URL string', function () {",
+                  "  const url = pm.response.json();",
+                  "  pm.expect(url).to.be.a('string');",
+                  "  pm.expect(url).to.match(/^https:\\/\\//);",
+                  "  pm.collectionVariables.set('reviewer_url', url);",
+                  "  console.log('Reviewer URL: ' + url);",
+                  "});",
+                  "// Helpful console output for failures (open the Postman Console to see it).",
+                  "if (pm.response.code === 400) {",
+                  "  try { pm.response.json().forEach(function (v) { console.log('400 ' + (v.memberNames || []).join(', ') + ': ' + v.errorMessage); }); } catch (e) { console.log('400 with a body that is not a validation list'); }",
+                  "}",
+                  "if (pm.response.code === 401) {",
+                  "  console.log('401: documented codes are 2154 account not active, 2155 incorrect region, 2655 invalid api_key. Check the api_key value in your environment.');",
+                  "}",
+                  "if (pm.response.code === 429) {",
+                  "  console.log('429: rate limited. Retry-After: ' + pm.response.headers.get('Retry-After'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"user_id\": \"quickstart-reviewer-1\",\n  \"exam_tag\": \"quickstart-exam\",\n  \"exam_settings\": {\n    \"record_video\": true,\n    \"verify_video\": true,\n    \"full_screen\": 1,\n    \"close_tabs\": true,\n    \"one_screen\": true,\n    \"tabs\": 1,\n    \"disable_clipboard\": true,\n    \"disable_right_click\": true,\n    \"disable_printing\": true,\n    \"block_downloads\": true\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/v2/reviewer/launch",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "v2",
+                "reviewer",
+                "launch"
+              ]
+            },
+            "description": "**Reviewer launch** (`presets/08-reviewer-launch.json`). `POST /v2/reviewer/launch`. Spec: \"Creates a Reviewer URL.\" The URL opens the Proctorio Review Center, where the recorded attempts for the exam can be reviewed.\n\nRequired by the spec: `exam_settings` and `user_id`. `exam_tag` is the same as in the candidate presets, and `exam_settings` is the same as preset 04, so the Review Center is set up for the same exam. The test script asserts status 200 and stores the URL in `reviewer_url`.\n\n**Fields (public spec wording)**\n- `user_id` = `\"quickstart-reviewer-1\"`: Must contain an alphanumeric (hyphens also acceptable) value, unique to this specific user.\n- `exam_tag` = `\"quickstart-exam\"`: This is the exam ID tag and will be added to the end of the URL. The exam_tag can't contain spacing and it can't contain NON-ASCII characters. If used, then Proctorio factors it into the response. If it is not used, a URL will be generated without the hash and needs to be added by the learning platform prior to usage. Proctorio recommends using the roster_url when the exam_tag is not provided.\n- `expire` (optional, not in this body): Number of seconds before the Reviewer URL is no longer valid. The default value for this parameter is 3600 seconds. If a value is not passed, the default value will be applied. Must be an integer value.\n- `exam_settings`: same keys and meaning as the candidate launch (see requests 01 to 07). Here: `record_video`: true, `verify_video`: true, `full_screen`: 1, `close_tabs`: true, `one_screen`: true, `tabs`: 1, `disable_clipboard`: true, `disable_right_click`: true, `disable_printing`: true, `block_downloads`: true.\n\nThe public spec does not say whether the reviewer `user_id` has to relate to any candidate `user_id`.\n\n\n**Responses (public spec)**\n- `200`: Indicates success and returns a Reviewer URL. The body is a JSON string (the URL).\n- `400`: Indicates bad request. The body is a list of `{memberNames, errorMessage}` objects.\n- `401`: Indicates unauthorized response. 2154 - Account not active. 2155 - Incorrect region. 2655 - Invalid api_key.\n- `429`: not in the spec; the public docs say rate limits answer `429` with a `Retry-After` header (seconds)."
+          },
+          "response": []
+        },
+        {
+          "name": "09 Live launch",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('response is a URL string', function () {",
+                  "  const url = pm.response.json();",
+                  "  pm.expect(url).to.be.a('string');",
+                  "  pm.expect(url).to.match(/^https:\\/\\//);",
+                  "  pm.collectionVariables.set('proctor_url', url);",
+                  "  console.log('Proctor URL: ' + url);",
+                  "});",
+                  "// Helpful console output for failures (open the Postman Console to see it).",
+                  "if (pm.response.code === 400) {",
+                  "  try { pm.response.json().forEach(function (v) { console.log('400 ' + (v.memberNames || []).join(', ') + ': ' + v.errorMessage); }); } catch (e) { console.log('400 with a body that is not a validation list'); }",
+                  "}",
+                  "if (pm.response.code === 401) {",
+                  "  console.log('401: documented codes are 2154 account not active, 2155 incorrect region, 2655 invalid api_key. Check the api_key value in your environment.');",
+                  "}",
+                  "if (pm.response.code === 429) {",
+                  "  console.log('429: rate limited. Retry-After: ' + pm.response.headers.get('Retry-After'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"user_id\": \"quickstart-proctor-1\",\n  \"exam_tag\": \"quickstart-exam\",\n  \"proctor_settings\": {\n    \"break_allowed\": true\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/v2/live/launch",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "v2",
+                "live",
+                "launch"
+              ]
+            },
+            "description": "**Live proctor launch** (`presets/09-live-launch.json`). `POST /v2/live/launch`. Spec: \"Creates a Proctor URL.\" The URL is for the human proctor who monitors candidates.\n\nRequired by the spec: `user_id`. `exam_tag` is optional. The test script asserts status 200 and stores the URL in `proctor_url`.\n\n**Fields (public spec wording)**\n- `user_id` = `\"quickstart-proctor-1\"`: Must contain an alphanumeric (hyphens also acceptable) value, unique to this specific user.\n- `exam_tag` = `\"quickstart-exam\"`: This is the exam ID tag and will be added to the end of the URL. The exam_tag can't contain spacing and it can't contain NON-ASCII characters. If used, then Proctorio factors it into the response. If it is not used, a URL will be generated without the hash and needs to be added by the learning platform prior to usage. Proctorio recommends using the roster_url when the exam_tag is not provided.\n- `proctor_settings.break_allowed` = `true`: This option allows a proctor to give a candidate a break by selecting \"Give break\" in the options menu. This option will only be available when a candidate has been claimed by proctor.\n\n\n**Responses (public spec)**\n- `200`: Indicates success and returns a Proctor URL. The body is a JSON string (the URL).\n- `400`: Indicates bad request. The body is a list of `{memberNames, errorMessage}` objects.\n- `401`: Indicates unauthorized response. 2154 - Account not active. 2155 - Incorrect region. 2655 - Invalid api_key.\n- `429`: not in the spec; the public docs say rate limits answer `429` with a `Retry-After` header (seconds)."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "3. Webhooks",
+      "description": "List, subscribe and unsubscribe for the suspicion calculation webhook, from the public spec.",
+      "item": [
+        {
+          "name": "List available webhooks",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "// Helpful console output for failures (open the Postman Console to see it).",
+                  "if (pm.response.code === 400) {",
+                  "  try { pm.response.json().forEach(function (v) { console.log('400 ' + (v.memberNames || []).join(', ') + ': ' + v.errorMessage); }); } catch (e) { console.log('400 with a body that is not a validation list'); }",
+                  "}",
+                  "if (pm.response.code === 401) {",
+                  "  console.log('401: documented codes are 2154 account not active, 2155 incorrect region, 2655 invalid api_key. Check the api_key value in your environment.');",
+                  "}",
+                  "if (pm.response.code === 429) {",
+                  "  console.log('429: rate limited. Retry-After: ' + pm.response.headers.get('Retry-After'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/v2/whks/list?type=available",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "v2",
+                "whks",
+                "list"
+              ],
+              "query": [
+                {
+                  "key": "type",
+                  "value": "available"
+                }
+              ]
+            },
+            "description": "`GET /v2/whks/list?type=available`. Spec: \"The webhook list request enables users to retrieve a summary of their active webhook subscriptions or a list of available webhooks when \"?type=available\" query parameter is provided.\"\n\nQuery parameter `type`: \"Optional parameter. Value 'available'\"\n\n**Responses (public spec)**\n- `200`: Indicates success and returns a list of subscribed webhooks or list of available webhooks when ?type=available query param provided.\n- `400`: Indicates bad request (list of `{memberNames, errorMessage}`).\n- `401`: Indicates unauthorized response. 2154 - Account not active. 2155 - Incorrect region. 2655 - Invalid api_key."
+          },
+          "response": []
+        },
+        {
+          "name": "List my webhook subscriptions",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "// Helpful console output for failures (open the Postman Console to see it).",
+                  "if (pm.response.code === 400) {",
+                  "  try { pm.response.json().forEach(function (v) { console.log('400 ' + (v.memberNames || []).join(', ') + ': ' + v.errorMessage); }); } catch (e) { console.log('400 with a body that is not a validation list'); }",
+                  "}",
+                  "if (pm.response.code === 401) {",
+                  "  console.log('401: documented codes are 2154 account not active, 2155 incorrect region, 2655 invalid api_key. Check the api_key value in your environment.');",
+                  "}",
+                  "if (pm.response.code === 429) {",
+                  "  console.log('429: rate limited. Retry-After: ' + pm.response.headers.get('Retry-After'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/v2/whks/list",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "v2",
+                "whks",
+                "list"
+              ]
+            },
+            "description": "`GET /v2/whks/list` with no query parameter. Spec: \"The webhook list request enables users to retrieve a summary of their active webhook subscriptions or a list of available webhooks when \"?type=available\" query parameter is provided.\" Without `?type=available` this returns the list of subscribed webhooks.\n\n**Responses (public spec)**\n- `200`: Indicates success and returns a list of subscribed webhooks or list of available webhooks when ?type=available query param provided.\n- `400`: Indicates bad request (list of `{memberNames, errorMessage}`).\n- `401`: Indicates unauthorized response. 2154 - Account not active. 2155 - Incorrect region. 2655 - Invalid api_key."
+          },
+          "response": []
+        },
+        {
+          "name": "Subscribe to a webhook",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('subscription id stored', function () {",
+                  "  const sub = pm.response.json();",
+                  "  pm.expect(sub).to.have.property('id');",
+                  "  pm.collectionVariables.set('webhook_id', sub.id);",
+                  "  console.log('Webhook subscription id: ' + sub.id);",
+                  "});",
+                  "// Helpful console output for failures (open the Postman Console to see it).",
+                  "if (pm.response.code === 400) {",
+                  "  try { pm.response.json().forEach(function (v) { console.log('400 ' + (v.memberNames || []).join(', ') + ': ' + v.errorMessage); }); } catch (e) { console.log('400 with a body that is not a validation list'); }",
+                  "}",
+                  "if (pm.response.code === 401) {",
+                  "  console.log('401: documented codes are 2154 account not active, 2155 incorrect region, 2655 invalid api_key. Check the api_key value in your environment.');",
+                  "}",
+                  "if (pm.response.code === 429) {",
+                  "  console.log('429: rate limited. Retry-After: ' + pm.response.headers.get('Retry-After'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": \"3\",\n  \"client\": {\n    \"url\": \"{{webhook_client_url}}\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/v2/whks/subscribe/:type",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "v2",
+                "whks",
+                "subscribe",
+                ":type"
+              ],
+              "variable": [
+                {
+                  "key": "type",
+                  "value": "1",
+                  "description": "1 - suspicion calculation webhook type"
+                }
+              ]
+            },
+            "description": "`POST /v2/whks/subscribe/1`. Spec: \"The subscribe request formalizes the initiation of a subscription to proctorio webhook notifications.\" Path parameter `type`: \"1 - suspicion calculation webhook type\".\n\nBody is built from the spec's `suspicionCalculationSubscribeRequest`. `client` is the only required field and `client.url` is required inside it.\n- `client.url` = `{{webhook_client_url}}`: \"Represents client endpoint url.\" It is set from the environment variable `webhook_client_url`; replace the placeholder host YOUR-HOST.example.com with an endpoint you host.\n- `version` = `\"3\"`: Version of the suspicion calculation webhook to subscribe to. Currently supported versions are '2' and '3'.\n- `client.key` is optional (\"Key parameter represents the client's API key value. This parameter is optional.\") and is deliberately left out.\n- `behavior_settings` is optional and left out.\n\nThe test script stores the returned `id` in the collection variable `webhook_id`, which the Unsubscribe request uses.\n\n**Responses (public spec)**\n- `200`: Indicates success and returns subscribe response (fields: id, webhook_type, url, key, data, version).\n- `400`: Indicates bad request (list of `{memberNames, errorMessage}`).\n- `401`: Indicates unauthorized response. 2154 - Account not active. 2155 - Incorrect region. 2655 - Invalid api_key."
+          },
+          "response": []
+        },
+        {
+          "name": "Unsubscribe from a webhook",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "// Helpful console output for failures (open the Postman Console to see it).",
+                  "if (pm.response.code === 400) {",
+                  "  try { pm.response.json().forEach(function (v) { console.log('400 ' + (v.memberNames || []).join(', ') + ': ' + v.errorMessage); }); } catch (e) { console.log('400 with a body that is not a validation list'); }",
+                  "}",
+                  "if (pm.response.code === 401) {",
+                  "  console.log('401: documented codes are 2154 account not active, 2155 incorrect region, 2655 invalid api_key. Check the api_key value in your environment.');",
+                  "}",
+                  "if (pm.response.code === 429) {",
+                  "  console.log('429: rate limited. Retry-After: ' + pm.response.headers.get('Retry-After'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"{{webhook_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/v2/whks/unsubscribe",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "v2",
+                "whks",
+                "unsubscribe"
+              ]
+            },
+            "description": "`POST /v2/whks/unsubscribe`. Spec: \"The unsubscribe request marks the termination of a previously established subscription to proctorio webhook notifications.\"\n\nBody is built from the spec's `unsubscribeRequest`; `id` is required.\n- `id` = `{{webhook_id}}`: \"This request must contain a unique value for specific webhook.\" The spec constrains it to exactly 35 characters. Run \"Subscribe to a webhook\" first (it stores the id), or set the collection variable `webhook_id` by hand.\n\n**Responses (public spec)**\n- `200`: Indicates success.\n- `400`: Indicates bad request.\n- `401`: Indicates unauthorized response. 2154 - Account not active. 2155 - Incorrect region. 2655 - Invalid api_key."
+          },
+          "response": []
+        }
+      ]
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// There is no default region: stop with a clear message instead of calling https://.proctorapi.com",
+          "if (!pm.variables.get('region')) {",
+          "  throw new Error('Set the region variable (a region code such as us1 or eu1) in your Postman environment.');",
+          "}",
+          "// The candidate bodies build their exam URLs from exam_host; stop instead of sending https:///exam/start.",
+          "const body = pm.request.body && pm.request.body.raw;",
+          "if (body && body.indexOf('{{exam_host}}') !== -1 && !pm.variables.get('exam_host')) {",
+          "  throw new Error('Set the exam_host variable to the host that serves your exam pages (for example exam.example.edu).');",
+          "}"
+        ]
+      }
+    }
+  ]
+}

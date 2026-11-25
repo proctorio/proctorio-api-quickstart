@@ -1,0 +1,16 @@
+{
+  "user_id": "quickstart-reviewer-1",
+  "exam_tag": "quickstart-exam",
+  "exam_settings": {
+    "record_video": true,
+    "verify_video": true,
+    "full_screen": 1,
+    "close_tabs": true,
+    "one_screen": true,
+    "tabs": 1,
+    "disable_clipboard": true,
+    "disable_right_click": true,
+    "disable_printing": true,
+    "block_downloads": true
+  }
+}

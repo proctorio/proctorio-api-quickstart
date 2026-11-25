@@ -1,0 +1,7 @@
+{
+  "user_id": "quickstart-proctor-1",
+  "exam_tag": "quickstart-exam",
+  "proctor_settings": {
+    "break_allowed": true
+  }
+}

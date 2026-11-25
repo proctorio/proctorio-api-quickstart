@@ -1,0 +1,10 @@
+.DS_Store
+__pycache__/
+*.pyc
+mock-requests.jsonl
+csharp/bin/
+csharp/obj/
+go/proctorio-launch
+
+# your own copies of presets and request bodies
+/my-*.json

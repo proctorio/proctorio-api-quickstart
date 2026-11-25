@@ -1,0 +1,20 @@
+{
+  "launch_url": "https://YOUR-HOST.example.com/exam/start",
+  "exam_start": "https://YOUR-HOST.example.com/exam/start",
+  "exam_take": "https://YOUR-HOST.example.com/exam/take.*",
+  "exam_end": "https://YOUR-HOST.example.com/exam/submitted.*",
+  "user_id": "quickstart-user-1",
+  "exam_tag": "quickstart-exam",
+  "exam_settings": {
+    "record_video": true,
+    "verify_video": true,
+    "full_screen": 1,
+    "close_tabs": true,
+    "one_screen": true,
+    "tabs": 1,
+    "disable_clipboard": true,
+    "disable_right_click": true,
+    "disable_printing": true,
+    "block_downloads": true
+  }
+}

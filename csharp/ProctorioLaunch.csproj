@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>ProctorioLaunch</AssemblyName>
+    <TargetFramework>net8.0</TargetFramework>
+    <!-- Also run where only a newer .NET runtime (9, 10, ...) is installed. -->
+    <RollForward>Major</RollForward>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <!-- No ICU needed: this tool only handles plain ASCII headers and invariant text. -->
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+
+</Project>
