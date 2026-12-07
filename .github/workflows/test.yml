@@ -1,0 +1,33 @@
+name: test
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.22"
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.3"
+      - name: Offline check of every preset
+        run: |
+          python3 python/check_request.py presets/0[1-7]*.json
+          python3 python/check_request.py --endpoint reviewer presets/08-reviewer-launch.json
+          python3 python/check_request.py --endpoint live presets/09-live-launch.json
+      - name: Contract tests, every language
+        run: python3 tests/run_tests.py --require
