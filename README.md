@@ -2,7 +2,7 @@
 
 Launch a Proctorio exam from your own code. This repo has a working launcher in six languages, nine ready-made request bodies, a Postman collection, an offline checker that catches the usual mistakes before you send anything, and a brief that gets an AI assistant writing correct requests for you.
 
-Everything here is built from Proctorio's public material: the API description (`https://{region}.proctorapi.com/swagger.json`, v2.0.138) and the [developer docs](https://proctorio.com/developers). There is no key in this repo, and nothing here sends a request until you give it one.
+This quickstart uses the public API description (`https://{region}.proctorapi.com/swagger.json`, v2.0.150) and the [developer docs](https://proctorio.com/developers). There is no key in this repo, and nothing here sends a request until you give it one.
 
 ## Use it with an AI assistant
 
@@ -135,7 +135,7 @@ Presets 01 to 07 are candidate launches, so they need no `--endpoint`.
 
 ## Check a request before you send it
 
-`python/check_request.py` needs no key, no network and no installs. It prints `OK` or a numbered list of problems, and it works on a body written in any language:
+Keep [launch-fields.json](python/launch-fields.json) beside `python/check_request.py`. The checker needs no key, no network and no installs. It prints `OK` or a numbered list of problems, and it works on a body written in any language:
 
 ```
 $ python3 python/check_request.py my-request.json

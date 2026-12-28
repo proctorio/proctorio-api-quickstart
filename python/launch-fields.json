@@ -1,0 +1,212 @@
+{
+  "display_options": [
+    "ferpa_hide_grades",
+    "ferpa_hide_id",
+    "ferpa_hide_location",
+    "ferpa_hide_names",
+    "ferpa_hide_screen",
+    "ferpa_hide_video",
+    "show_confidence_values",
+    "show_decimal_attempts",
+    "show_deleted_attempts",
+    "show_help_icons",
+    "show_local_time",
+    "show_potential_hardware_events",
+    "show_suspicious_ids",
+    "show_transcript",
+    "show_unmatched",
+    "show_virtual_machine_detection",
+    "sort_by_last_name",
+    "suspicion_per_attempt"
+  ],
+  "exam_metrics": [
+    "audio_levels",
+    "browser_resize",
+    "clicking",
+    "copy_paste",
+    "end_time",
+    "exam_collusion",
+    "exam_duration",
+    "head_movement",
+    "keystrokes",
+    "mouse_movement",
+    "multiple_faces",
+    "navigating_away",
+    "scrolling",
+    "start_time"
+  ],
+  "exam_settings": {
+    "array": [
+      "allowed_macos_apps",
+      "allowed_windows_apps"
+    ],
+    "boolean": [
+      "advanced_hardware_detection",
+      "advanced_program_detection",
+      "advanced_vm_detection",
+      "block_downloads",
+      "clear_cache",
+      "close_tabs",
+      "disable_clipboard",
+      "disable_extensions",
+      "disable_printing",
+      "disable_right_click",
+      "live_proctor",
+      "mobile",
+      "one_screen",
+      "record_audio",
+      "record_screen",
+      "record_video",
+      "record_web_traffic",
+      "verify_audio",
+      "verify_desktop",
+      "verify_signature",
+      "verify_video",
+      "whiteboard"
+    ],
+    "integer": {
+      "calculator": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "full_screen": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "record_desk": [
+        0,
+        1,
+        2
+      ],
+      "strict_apps_validation": [
+        0,
+        1,
+        2
+      ],
+      "tabs": [
+        0,
+        1,
+        2
+      ],
+      "verify_id": [
+        0,
+        1,
+        2
+      ]
+    }
+  },
+  "frame_metrics": [
+    "audio_levels",
+    "browser_resize",
+    "copy_paste",
+    "head_movement",
+    "keystrokes",
+    "leaving_room",
+    "multiple_faces",
+    "navigating_away"
+  ],
+  "max_length": {
+    "attempt_id": 36,
+    "display_name": 100,
+    "domain": 100,
+    "exam_end": 600,
+    "exam_name": 100,
+    "exam_start": 600,
+    "exam_tag": 100,
+    "exam_take": 1000,
+    "extension_allowlist_url": 600,
+    "launch_url": 600,
+    "post_auth": 600,
+    "pre_auth": 600,
+    "redirect_url": 600,
+    "roster_url": 600,
+    "section_id": 100,
+    "user_id": 36
+  },
+  "proctor_settings": [
+    "break_allowed",
+    "desk_scan_allowed",
+    "interrupt_allowed",
+    "kickout_allowed"
+  ],
+  "requests": {
+    "candidate": {
+      "expire_max": 18000,
+      "fields": [
+        "attempt_id",
+        "branding",
+        "break_settings",
+        "display_name",
+        "domain",
+        "exam_end",
+        "exam_settings",
+        "exam_start",
+        "exam_tag",
+        "exam_take",
+        "expire",
+        "extension_allowlist_url",
+        "launch_url",
+        "post_auth",
+        "pre_auth",
+        "pre_auth_bypass",
+        "redirect_settings",
+        "redirect_url",
+        "resume",
+        "roster_url",
+        "section_id",
+        "user_id"
+      ],
+      "path": "/v2/candidate/launch",
+      "required": [
+        "launch_url",
+        "exam_start",
+        "exam_take",
+        "exam_end",
+        "exam_settings",
+        "user_id"
+      ]
+    },
+    "live": {
+      "expire_max": 3600,
+      "fields": [
+        "behavior_settings",
+        "exam_name",
+        "exam_tag",
+        "expire",
+        "proctor_settings",
+        "roster_url",
+        "section_id",
+        "user_id"
+      ],
+      "path": "/v2/live/launch",
+      "required": [
+        "user_id"
+      ]
+    },
+    "reviewer": {
+      "expire_max": 3600,
+      "fields": [
+        "behavior_settings",
+        "branding",
+        "display_options",
+        "domain",
+        "exam_settings",
+        "exam_tag",
+        "expire",
+        "roster_url",
+        "section_id",
+        "user_id"
+      ],
+      "path": "/v2/reviewer/launch",
+      "required": [
+        "exam_settings",
+        "user_id"
+      ]
+    }
+  },
+  "version": "2.0.150"
+}

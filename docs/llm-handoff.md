@@ -2,7 +2,7 @@
 
 Use this file to get an AI assistant (ChatGPT, Claude, Copilot or similar) to write correct Proctorio launch requests and client code for you.
 
-Built only from Proctorio's public material: the public API spec (`https://{region}.proctorapi.com/swagger.json`, version 2.0.138; every region serves the same spec) and the public developer docs (https://proctorio.com/developers, docs text version 2.0.123). Where those two differ, this brief follows the spec and says so. Nothing here is private or internal, and no API key appears anywhere in this package. Your key is supplied to you separately: never paste it into an LLM or a chat. Use the placeholder `YOUR_API_KEY`.
+This brief follows the public API spec (`https://{region}.proctorapi.com/swagger.json`, version 2.0.150) and the [developer docs](https://proctorio.com/developers). Where they differ, use the API spec. Your key is supplied to you separately: never paste it into an LLM or a chat. Use the placeholder `YOUR_API_KEY`.
 
 ## How to ask your LLM
 
@@ -54,7 +54,7 @@ Responses: `200` success; `400` bad request, body is a list of `{ "memberNames":
 - `exam_take` (required, max 1000): regular expression for the in-exam pages and their redirects. Include every page the exam passes through.
 - `exam_end` (required, max 600): regular expression for the page shown after the exam is completed, and its redirects. Reaching it ends the proctoring session and counts the exam as submitted.
 - `user_id` (required, 1 to 36 chars): letters, digits and hyphens only; unique to this specific test taker.
-- `exam_tag` (1 to 100 chars): no spaces, ASCII only. It is added to the end of the returned URL as the exam ID tag. Without it the URL comes back without the hash and the learning platform must add it. The spec pattern excludes the exact values `goodbye`, `support`, `update`, `setup`, `invalid`.
+- `exam_tag` (1 to 100 chars): no spaces, ASCII only. It is added to the end of the returned URL as the exam ID tag. If you omit it, append the tag to the returned URL before use. If the URL already ends in a fragment, append the tag directly. Otherwise, insert `#` before the tag. The spec pattern excludes the exact values `goodbye`, `support`, `update`, `setup`, `invalid`.
 - `exam_settings` (required object): see below.
 - `expire`: integer seconds, 1 to 18000, default 18000.
 - `attempt_id` (max 36, letters, digits, hyphens): identifies one attempt; reuse the same value when generating a new URL for a candidate resuming that attempt. `resume` (boolean): true when the candidate is resuming a previously started attempt.
@@ -66,7 +66,8 @@ Responses: `200` success; `400` bad request, body is a list of `{ "memberNames":
 - `break_settings`: `number` (1 to 10) and `duration` (1 to 30) are required inside it; `cumulative`, `on_time_exceeded` (0 or 1), `desk_scan_after_break` (needs `record_video`).
 - `pre_auth`: URL used to pre-authenticate the candidate on the MobileExam app. `pre_auth_bypass` (boolean): true bypasses that pre-authentication. `post_auth`: requires `pre_auth`; defines where the prechecks start after pre-auth, and afterwards the candidate is sent to `launch_url`.
 - `roster_url` (max 600), `section_id` (max 100; cannot be used without `roster_url`).
-- Reviewer launch accepts `exam_settings`, `user_id`, `exam_tag`, `section_id`, `roster_url`, `expire`, `behavior_settings`, `domain`, `branding`, `generate_info` (`id`, `attempt_number`). Live launch accepts `user_id`, `exam_name` (max 100), `exam_tag`, `section_id`, `roster_url`, `expire`, `behavior_settings`, `proctor_settings` (`break_allowed`, `desk_scan_allowed`, `interrupt_allowed`, `kickout_allowed`).
+- Reviewer launch accepts `exam_settings`, `user_id`, `exam_tag`, `section_id`, `roster_url`, `expire`, `behavior_settings`, `domain`, `branding`, `display_options`. The optional booleans in `display_options` set the initial Review Center view. For example, `{"display_options":{"show_help_icons":true}}` opens it with help icons. Omitted options keep the reviewer’s saved preferences or the defaults. Reviewers can still change them.
+- Live launch accepts `user_id`, `exam_name` (max 100), `exam_tag`, `section_id`, `roster_url`, `expire`, `behavior_settings`, `proctor_settings` (`break_allowed`, `desk_scan_allowed`, `interrupt_allowed`, `kickout_allowed`).
 
 ## The three URL patterns
 
@@ -117,7 +118,7 @@ When using postMessage, the matching request field (`exam_take`, `exam_end`) is 
 | `advanced_hardware_detection` | bool | Logs hardware changes in the Review Center. Needs the Secure Companion app |
 | `allowed_macos_apps` | up to 10 strings | Allowed apps (bundle IDs) when `advanced_program_detection` is used |
 | `allowed_windows_apps` | up to 10 objects | Allowed apps (`binary_name`, `product_name`, `company_name`) when `advanced_program_detection` is used |
-| `strict_apps_validation` | 0 off, 1 default | Strictness for validating the allowed apps |
+| `strict_apps_validation` | 0 off, 1 default, 2 enhanced | App validation level when `advanced_program_detection` is enabled |
 
 The spec does not state what happens when a setting is left out. The presets list only what they turn on.
 
@@ -135,7 +136,7 @@ The spec does not state what happens when a setting is left out. The presets lis
 10. `advanced_*` settings need the Secure Companion application on the test taker's computer.
 11. `allowed_macos_apps` and `allowed_windows_apps`: at most 10 entries each.
 12. `section_id` needs `roster_url`. `desk_scan_after_break` needs `record_video`.
-13. Ranges: `record_desk` 0 to 2, `verify_id` 0 to 2, `full_screen` 0 to 3, `tabs` 0 to 2, `calculator` 0 to 3, `strict_apps_validation` 0 to 1.
+13. Ranges: `record_desk` 0 to 2, `verify_id` 0 to 2, `full_screen` 0 to 3, `tabs` 0 to 2, `calculator` 0 to 3, `strict_apps_validation` 0 to 2.
 
 ## Placeholder exam pages
 

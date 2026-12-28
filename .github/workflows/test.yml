@@ -24,6 +24,8 @@ jobs:
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: "3.3"
+      - name: Launch fields and Postman examples
+        run: python3 -m unittest discover -s tests -v
       - name: Offline check of every preset
         run: |
           python3 python/check_request.py presets/0[1-7]*.json

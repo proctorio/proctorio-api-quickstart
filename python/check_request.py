@@ -12,8 +12,9 @@ Exit code: 0 = every file OK, 1 = at least one problem (or unreadable file).
 
 Standard library only, Python 3.9+. Nothing is sent anywhere.
 
-Every rule below is derived from Proctorio's PUBLIC API description
-(https://{region}.proctorapi.com/swagger.json, v2.0.138, and https://proctorio.com/developers).
+The launch fields and limits in launch-fields.json come from the public API
+description at https://{region}.proctorapi.com/swagger.json. The checker also
+uses the guidance at https://proctorio.com/developers.
 The quoted text next to each rule is the public spec/docs wording it comes from.
 Rules marked "spec constraint" come from a schema keyword (maxLength, pattern,
 minimum ...) rather than from description prose.
@@ -27,94 +28,25 @@ import difflib
 import json
 import re
 import sys
+from pathlib import Path
 from urllib.parse import urlsplit
 
-ENDPOINT_PATHS = {
-    "candidate": "/v2/candidate/launch",
-    "reviewer": "/v2/reviewer/launch",
-    "live": "/v2/live/launch",
-}
-
-# --------------------------------------------------------------------------
-# Field tables (names, types, ranges) copied from the public spec.
-# --------------------------------------------------------------------------
-
-# Spec "required" lists: candidateLaunchRequestV2, reviewerLaunchRequestV2,
-# liveLaunchRequestV2.
-REQUIRED = {
-    "candidate": ["launch_url", "exam_start", "exam_take", "exam_end", "exam_settings", "user_id"],
-    "reviewer": ["exam_settings", "user_id"],
-    "live": ["user_id"],
-}
-
-# Top-level properties of each request schema in the public spec.
-TOP_KEYS = {
-    "candidate": {
-        "pre_auth", "launch_url", "exam_start", "exam_take", "exam_end", "expire",
-        "exam_settings", "redirect_url", "redirect_settings", "attempt_id", "resume",
-        "domain", "display_name", "extension_allowlist_url", "break_settings",
-        "branding", "post_auth", "pre_auth_bypass", "user_id", "exam_tag",
-        "section_id", "roster_url",
-    },
-    "reviewer": {
-        "expire", "behavior_settings", "exam_settings", "domain", "branding",
-        "generate_info", "user_id", "exam_tag", "section_id", "roster_url",
-    },
-    "live": {
-        "expire", "exam_name", "behavior_settings", "proctor_settings", "user_id",
-        "exam_tag", "section_id", "roster_url",
-    },
-}
-
-# Candidate-only fields: used to guess the endpoint and to give a hint.
-CANDIDATE_ONLY = {
-    "launch_url", "exam_start", "exam_take", "exam_end", "pre_auth", "post_auth",
-    "pre_auth_bypass", "redirect_url", "redirect_settings", "attempt_id", "resume",
-    "display_name", "extension_allowlist_url", "break_settings",
-}
-
-# Spec constraint: maxLength per string field (minLength is 1 for all of them).
-MAX_LEN = {
-    "pre_auth": 600, "launch_url": 600, "exam_start": 600, "exam_take": 1000,
-    "exam_end": 600, "redirect_url": 600, "attempt_id": 36, "domain": 100,
-    "display_name": 100, "extension_allowlist_url": 600, "post_auth": 600,
-    "user_id": 36, "exam_tag": 100, "section_id": 100, "roster_url": 600,
-    "exam_name": 100,
-}
-
-# Spec constraint: expire minimum 1; maximum 18000 (candidate), 3600 (reviewer, live).
-EXPIRE_MAX = {"candidate": 18000, "reviewer": 3600, "live": 3600}
-
-# examSettingsRequestV2 property types.
-BOOL_SETTINGS = [
-    "record_video", "record_audio", "record_screen", "record_web_traffic",
-    "verify_video", "verify_audio", "verify_desktop", "verify_signature",
-    "disable_clipboard", "close_tabs", "one_screen", "disable_printing",
-    "block_downloads", "clear_cache", "disable_right_click", "whiteboard",
-    "disable_extensions", "live_proctor", "mobile", "advanced_program_detection",
-    "advanced_hardware_detection", "advanced_vm_detection",
-]
-# Spec "enum" lists: record_desk 0-2, verify_id 0-2, full_screen 0-3, tabs 0-2,
-# calculator 0-3, strict_apps_validation 0-1.
-INT_SETTINGS = {
-    "record_desk": (0, 2),
-    "verify_id": (0, 2),
-    "full_screen": (0, 3),
-    "tabs": (0, 2),
-    "calculator": (0, 3),
-    "strict_apps_validation": (0, 1),
-}
-ARRAY_SETTINGS = ["allowed_macos_apps", "allowed_windows_apps"]
+# Schema facts come from the public Swagger document. The checker keeps the
+# rules that need interpretation (dependencies, URLs and field combinations).
+FIELDS = json.loads(Path(__file__).with_name("launch-fields.json").read_text(encoding="utf-8"))
+REQUESTS = FIELDS["requests"]
+ENDPOINT_PATHS = {key: req["path"] for key, req in REQUESTS.items()}
+REQUIRED = {key: req["required"] for key, req in REQUESTS.items()}
+TOP_KEYS = {key: set(req["fields"]) for key, req in REQUESTS.items()}
+CANDIDATE_ONLY = TOP_KEYS["candidate"] - TOP_KEYS["reviewer"] - TOP_KEYS["live"]
+MAX_LEN = FIELDS["max_length"]
+EXPIRE_MAX = {key: req["expire_max"] for key, req in REQUESTS.items()}
+BOOL_SETTINGS = FIELDS["exam_settings"]["boolean"]
+INT_SETTINGS = FIELDS["exam_settings"]["integer"]
+ARRAY_SETTINGS = FIELDS["exam_settings"]["array"]
 KNOWN_SETTINGS = set(BOOL_SETTINGS) | set(INT_SETTINGS) | set(ARRAY_SETTINGS)
-
-# Spec: behaviorSettingsV2Request -> frameMetricsV2Request (integers 0-5),
-# examMetricsV2Request (booleans).
-FRAME_METRICS = ["navigating_away", "keystrokes", "copy_paste", "browser_resize",
-                 "audio_levels", "head_movement", "multiple_faces", "leaving_room"]
-EXAM_METRICS = ["navigating_away", "keystrokes", "copy_paste", "browser_resize",
-                "audio_levels", "head_movement", "multiple_faces", "mouse_movement",
-                "scrolling", "clicking", "exam_duration", "start_time", "end_time",
-                "exam_collusion"]
+FRAME_METRICS = FIELDS["frame_metrics"]
+EXAM_METRICS = FIELDS["exam_metrics"]
 
 # user_id / attempt_id spec constraint: pattern ^[a-zA-Z0-9-]*$ (and length 1-36).
 ID_CHARS = re.compile(r"[A-Za-z0-9-]")
@@ -220,7 +152,7 @@ def detect_endpoint(body):
         return "candidate"
     if "proctor_settings" in body or "exam_name" in body:
         return "live"
-    if "exam_settings" in body:
+    if "exam_settings" in body or "display_options" in body:
         return "reviewer"
     return "candidate"
 
@@ -249,11 +181,12 @@ def _check_exam_settings(r, settings, body, endpoint):
     for key in BOOL_SETTINGS:
         if key in settings and not isinstance(settings[key], bool):
             r.problem("exam_settings.%s must be true or false, got %s." % (key, _show(settings[key])))
-    for key, (lo, hi) in INT_SETTINGS.items():
+    for key, choices in INT_SETTINGS.items():
         if key in settings:
             v = settings[key]
-            if not _is_int(v) or not lo <= v <= hi:
-                r.problem("exam_settings.%s must be an integer from %d to %d, got %s." % (key, lo, hi, _show(v)))
+            if not _is_int(v) or v not in choices:
+                r.problem("exam_settings.%s must be one of %s, got %s." %
+                          (key, ", ".join(map(str, choices)), _show(v)))
 
     def needs(setting, prereq, why=None):
         if not on(prereq):
@@ -464,7 +397,7 @@ def check_body(body, endpoint="candidate"):
     if "display_name" in body:
         _str_field(r, "display_name", body["display_name"], MAX_LEN["display_name"])
 
-    # expire: "Must be an integer value." Spec constraint: 1 to 18000 (candidate), 1 to 3600 (reviewer, live).
+    # The upper limit for expire depends on the endpoint.
     if "expire" in body:
         e = body["expire"]
         top = EXPIRE_MAX[endpoint]
@@ -537,26 +470,18 @@ def check_body(body, endpoint="candidate"):
         _check_break_settings(r, body["break_settings"], body.get("exam_settings"))
     if "behavior_settings" in body:
         _check_behavior_settings(r, body["behavior_settings"])
-    if "proctor_settings" in body:
-        ps = body["proctor_settings"]
-        if not isinstance(ps, dict):
-            r.problem("proctor_settings must be a JSON object.")
-        else:
-            for k, v in ps.items():
-                if k not in ("break_allowed", "desk_scan_allowed", "interrupt_allowed", "kickout_allowed"):
-                    r.warn("proctor_settings.%s is not in the public spec." % k)
-                elif not isinstance(v, bool):
-                    r.problem("proctor_settings.%s must be true or false." % k)
-    if "generate_info" in body:
-        gi = body["generate_info"]
-        if not isinstance(gi, dict):
-            r.problem("generate_info must be a JSON object.")
-        else:
-            for k, v in gi.items():
-                if k not in ("id", "attempt_number"):
-                    r.warn("generate_info.%s is not in the public spec." % k)
-                else:
-                    _str_field(r, "generate_info.%s" % k, v, 100)
+    for group in ("proctor_settings", "display_options"):
+        if group not in body or group not in TOP_KEYS[endpoint]:
+            continue
+        options = body[group]
+        if not isinstance(options, dict):
+            r.problem("%s must be a JSON object." % group)
+            continue
+        for key, value in options.items():
+            if key not in FIELDS[group]:
+                r.warn("%s.%s is not in the public spec." % (group, key))
+            elif not isinstance(value, bool):
+                r.problem("%s.%s must be true or false." % (group, key))
     return r
 
 
