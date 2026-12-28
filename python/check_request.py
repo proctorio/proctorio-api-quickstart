@@ -80,6 +80,22 @@ def _is_int(v):
     return isinstance(v, int) and not isinstance(v, bool)
 
 
+def _unstable_fragment(value):
+    """Detect characters changed in a URL fragment and their encoded aliases."""
+    def encoded(char):
+        return ord(char) < 33 or ord(char) > 126 or char in '"<>`'
+
+    if any(encoded(c) for c in value):
+        return True
+    # A URL parser writes uppercase UTF-8 escapes. It removes a literal
+    # tab, LF or CR before parsing. An incomplete byte sequence is no alias.
+    for run in re.findall(r"(?:%[0-9A-F]{2})+", value):
+        decoded = bytes.fromhex(run.replace("%", "")).decode("utf-8", errors="ignore")
+        if any(encoded(c) and c not in "\t\n\r" for c in decoded):
+            return True
+    return False
+
+
 def _show(v):
     text = json.dumps(v, ensure_ascii=False)
     return text if len(text) <= 60 else text[:57] + "..."
@@ -264,6 +280,9 @@ def _check_exam_settings(r, settings, body, endpoint):
     if (mac or win or "strict_apps_validation" in settings) and not on("advanced_program_detection"):
         r.note("allowed_macos_apps, allowed_windows_apps and strict_apps_validation are described as used "
                "together with advanced_program_detection, which is not turned on.")
+    for first, second in FIELDS["rules"].get("incompatible_settings", []):
+        if settings.get(first) and settings.get(second):
+            r.problem("Turn off exam_settings.%s before using exam_settings.%s." % (first, second))
 
 
 # --------------------------------------------------------------------------
@@ -383,6 +402,15 @@ def check_body(body, endpoint="candidate"):
             r.problem('exam_tag "%s" must be ASCII only (no accents or other non-ASCII characters).' % tag)
         if tag in EXAM_TAG_RESERVED:
             r.problem('exam_tag "%s" is a reserved value (spec pattern excludes: %s).' % (tag, ", ".join(EXAM_TAG_RESERVED)))
+        tag_rules = FIELDS["rules"].get("exam_tag", {}).get(endpoint, {})
+        for sequence in tag_rules.get("forbidden_sequences", []):
+            if sequence in tag:
+                r.problem("The %s exam_tag cannot contain %s." % (endpoint, _show(sequence)))
+        for suffix in tag_rules.get("forbidden_suffixes", []):
+            if tag.endswith(suffix):
+                r.problem("The %s exam_tag cannot end in %s." % (endpoint, _show(suffix)))
+        if tag_rules.get("stable_fragment") and _unstable_fragment(tag):
+            r.problem("Use a plain exam_tag without characters or percent escapes a URL parser rewrites.")
 
     # section_id: "The section_id parameter is dependent upon the roster_url
     # parameter, and it can't be used without it."

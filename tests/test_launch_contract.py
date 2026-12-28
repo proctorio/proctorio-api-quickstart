@@ -3,6 +3,7 @@ import json
 import sys
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "python"))
@@ -14,6 +15,31 @@ def load(path):
 
 
 class LaunchContract(unittest.TestCase):
+    def test_rules_are_scoped_to_the_endpoint(self):
+        example = load(ROOT / "presets/01-lockdown-only.json")
+        reviewer = load(ROOT / "presets/08-reviewer-launch.json")
+        rules = {"exam_tag": {"candidate": {"forbidden_sequences": ["--"], "forbidden_suffixes": ["-"],
+                                           "stable_fragment": True}}}
+        with patch.dict(checker.FIELDS, rules=rules):
+            for value in ("quiz--1", "quiz-", 'a"b', "a<b", "a>b", "a`b", "a\x01b", "a\x7fb",
+                          "a%20b", "a%22", "%C3%A9", "%E2%82%AC", "%F0%9F%98%80", "%C3%A9%80"):
+                with self.subTest(value=value):
+                    self.assertTrue(checker.check_body(dict(example, exam_tag=value)).problems)
+                    self.assertFalse(checker.check_body(dict(reviewer, exam_tag=value), "reviewer").problems)
+            for value in ("quiz-1", "%", "%41", "%0A", "%c3%a9", "%80", "%ED%A0%80", "%C0%AF", "%F4%90%80%80"):
+                with self.subTest(value=value):
+                    self.assertFalse(checker.check_body(dict(example, exam_tag=value)).problems)
+
+    def test_setting_pairs_require_both_to_be_active(self):
+        example = load(ROOT / "presets/01-lockdown-only.json")
+        settings = example["exam_settings"]
+        with patch.dict(checker.FIELDS, rules={"incompatible_settings": [["tabs", "disable_printing"]]}):
+            self.assertTrue(checker.check_body(example).problems)
+            settings["disable_printing"] = False
+            self.assertFalse(checker.check_body(example).problems)
+            settings.pop("disable_printing")
+            self.assertFalse(checker.check_body(example).problems)
+
     def test_strict_app_levels(self):
         body = load(ROOT / "presets/06-companion-app-advanced.json")
         for level in (0, 1, 2, 3, -1, True, "2"):
